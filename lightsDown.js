@@ -1,23 +1,21 @@
 // Nell'editor p5.js: incolla questo codice in sketch.js.
 // Carica questi tre file nel progetto, oppure modifica i percorsi qui sotto.
 const boxes = [
-  { file: 'melodia.mp3', color: '#ad91ee', x: 0.25, radius: 150 },
-  { file: 'drums.mp3',   color: '#f3a35b', x: 0.50, radius: 150 },
-  { file: 'bass.mp3',    color: '#65c9af', x: 0.75, radius: 150 }
+  { file: 'melody.wav', color: '#ad91ee', x: 0.25, radius: 150 },
+  { file: 'drums.wav',   color: '#f3a35b', x: 0.50, radius: 150 },
+  { file: 'bass.wav',    color: '#65c9af', x: 0.75, radius: 150 }
 ];
 const BOX_SIZE = 65;
+const MAX_PEOPLE = 5;
+const people = [];
 let audioContext;
 let audioStarting = false;
 let audioStarted = false;
-let pointerInside = false;
 
 function setup() {
   const canvas = createCanvas(windowWidth, windowHeight);
   rectMode(CENTER);
-  canvas.elt.addEventListener('pointerenter', () => pointerInside = true);
-  canvas.elt.addEventListener('pointerleave', () => pointerInside = false);
-  canvas.elt.addEventListener('pointerdown', () => pointerInside = true);
-  canvas.elt.addEventListener('touchend', () => pointerInside = false);
+  canvas.elt.addEventListener('contextmenu', event => event.preventDefault());
 }
 
 function draw() {
@@ -25,7 +23,7 @@ function draw() {
   for (const box of boxes) {
     const x = width * box.x;
     const y = height / 2;
-    const near = pointerInside && dist(mouseX, mouseY, x, y) <= box.radius;
+    const near = people.some(person => dist(person.x, person.y, x, y) <= box.radius);
 
     if (box.gain) {
       box.gain.gain.setTargetAtTime(
@@ -49,10 +47,31 @@ function draw() {
     square(0, 0, BOX_SIZE);
     pop();
   }
+
+  // Le persone restano nel punto in cui sono state aggiunte.
+  for (const person of people) {
+    noStroke();
+    fill(30);
+    circle(person.x, person.y, 24);
+  }
 }
 
-// Un clic sul canvas sblocca l'audio, senza pulsanti o scritte.
-async function mousePressed() {
+// Sinistro: aggiungi una persona. Destro: rimuovi l'ultima.
+function mousePressed() {
+  if (mouseX < 0 || mouseX >= width || mouseY < 0 || mouseY >= height) return;
+  if (mouseButton === RIGHT) {
+    people.pop();
+    return false;
+  }
+  if (mouseButton === LEFT) {
+    if (people.length < MAX_PEOPLE) people.push({ x: mouseX, y: mouseY });
+    startAudio();
+    return false;
+  }
+}
+
+// Il primo clic sinistro sblocca anche l'audio.
+async function startAudio() {
   if (audioStarting || audioStarted) return;
   audioStarting = true;
   try {
