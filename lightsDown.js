@@ -1,5 +1,10 @@
 //new branch
-
+// lidar host
+const HOST = "192.168.1.15:8014"
+let ws;
+let cfg = null;          // {"type":"config", world, zones, lidars, mouseInput}
+let persons = [];
+let tags = [];
 const boxes = [
   { file: 'melody.wav', color: '#ad91ee', x: 0.25 },
   { file: 'drums.wav', color: '#f3a35b', x: 0.5 },
@@ -20,8 +25,23 @@ function preload() {
     box.sound = loadSound(box.file);
   }
 }
-
+function connect() {
+  ws = new WebSocket(`ws://${HOST}/ws`);
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    //console.log(m);
+    if (m.type === "frame") {
+      persons = m.persons;
+      tags = m.tags;
+    }
+  };
+  ws.onclose = () => {
+    persons = [];
+    setTimeout(connect, 1000); // keep retrying while the server is down
+  };
+}
 function setup() {
+  connect();
   createCanvas(windowWidth, windowHeight);
   rectMode(CENTER);
   document.oncontextmenu = () => false;
@@ -40,13 +60,15 @@ function draw() {
   background(255);
 
   for (let box of boxes) {
-    let x = width * box.x;
-    let y = height / 2;
+    let box_x = width * box.x;
+    let box_y = height / 2;
 
     //contatore di persone vicine
     let count = 0;
-    for (let person of people) {
-      if (dist(person.x, person.y, x, y) < RADIUS) {
+    for (let person of persons) {
+      let x = map(person.position[0], 0, 1, 0, windowWidth);
+      let y = map(person.position[2], 0, 1, 0, windowHeight);
+      if (dist(x, y, box_x, box_y) < RADIUS) {
         count++;
       }
     }
@@ -65,20 +87,23 @@ function draw() {
 
     noFill();
     stroke(box.color);
-    circle(x, y, RADIUS * 2);
+    circle(box_x, box_y, RADIUS * 2);
 
     noStroke();
     fill(box.color);
     if (near) {
-      square(x + random(-3, 3), y + random(-3, 3), BOX_SIZE);
+      square(box_x + random(-3, 3), box_y + random(-3, 3), BOX_SIZE);
     } else {
-      square(x, y, BOX_SIZE);
+      square(box_x, box_y, BOX_SIZE);
     }
   }
 
   fill(30);
-  for (let person of people) {
-    circle(person.x, person.y, 24);
+  for (let person of persons) {
+    let x = map(person.position[0], 0, 1, 0, windowWidth);
+    let y = map(person.position[2], 0, 1, 0, windowHeight);
+    noStroke();
+    circle(x, y, 24);
   }
 }
 
