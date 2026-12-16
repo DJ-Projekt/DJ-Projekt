@@ -6,9 +6,9 @@ let cfg = null;          // {"type":"config", world, zones, lidars, mouseInput}
 let persons = [];
 let tags = [];
 const boxes = [
-  { file: 'melody.wav', color: '#ad91ee', x: 0.25 },
-  { file: 'drums.wav', color: '#f3a35b', x: 0.5 },
-  { file: 'bass.wav', color: '#65c9af', x: 0.75 }
+  { tagId: 10, file: 'melody.wav', color: '#ad91ee' },
+  { tagId: 57, file: 'drums.wav', color: '#f3a35b' },
+  { tagId: 126, file: 'bass.wav', color: '#65c9af' }
 ];
 const RADIUS = 150;
 const BOX_SIZE = 65;
@@ -29,7 +29,7 @@ function connect() {
   ws = new WebSocket(`ws://${HOST}/ws`);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    //console.log(m);
+    console.log(m);
     if (m.type === "frame") {
       persons = m.persons;
       tags = m.tags;
@@ -37,7 +37,8 @@ function connect() {
   };
   ws.onclose = () => {
     persons = [];
-    setTimeout(connect, 1000); // keep retrying while the server is down
+    tags = [];
+    setTimeout(connect, 1000);
   };
 }
 function setup() {
@@ -60,9 +61,19 @@ function draw() {
   background(255);
 
   for (let box of boxes) {
-    let box_x = width * box.x;
-    let box_y = height / 2;
+    const tag = tags.find(tag => Number(tag.id) === box.tagId);
 
+    // Wenn der Tag fehlt, Ton ausschalten und diese Box überspringen
+    if (!tag?.position) {
+      if (started) {
+        box.sound.setVolume(0, 0.1);
+      }
+      continue;
+    }
+
+    // Position des Tags auf die Zeichenfläche übertragen
+    const box_x = map(tag.position[0], 0, 1, 0, width);
+    const box_y = map(tag.position[2], 0, 1, 0, height);
     //contatore di persone vicine
     let count = 0;
     for (let person of persons) {
